@@ -376,20 +376,77 @@ def test_notifier_formatting_and_dry_run() -> None:
             "triggered_targets": [],
         }
     ]
-    fx_ctx = {"interbank_rate": 91.2, "markup_pct": 1.0, "remittance_rate": 92.112, "platform": "IndMoney"}
+    fx_ctx = {
+        "interbank_rate": 91.2,
+        "markup_pct": 1.0,
+        "remittance_rate": 92.112,
+        "platform": "IndMoney",
+        "target_asset_id": "qqqm",
+        "target_pool_remaining_inr": 200000,
+    }
     recs = ai_advisor.build_rule_based_recommendations(alerts, fx_context=fx_ctx)
+    assert recs["usdinr"].suggested_amount_inr == 50000  # 25% of ₹2L at ₹91.20 (<= ₹91.50 / -1.94%)
+    assert recs["usdinr"].estimated_usd == pytest.approx(50000 / 92.112, abs=0.05)
 
     html_out = notifier.build_html_email(alerts, recs, "Rule-Based Fallback", "2026-12-20 08:30 IST", fx_context=fx_ctx)
     assert "Asset / Pair" in html_out
     assert "₹92.11" in html_out
+    assert "Convert ₹50,000" in html_out
+    assert "FX Convert (QQQM pool): ₹50,000" in html_out
+    assert "Deploy Today:" not in html_out  # FX conversion not double-counted as equity deployment
     assert "&lt;Safe&gt;" in html_out  # HTML escaped
     assert "not licensed financial" in html_out
 
     tg_out = notifier.build_telegram_message(alerts, recs, fx_context=fx_ctx)
     assert "Remit ~₹92.11" in tg_out
+    assert "Convert ₹50,000" in tg_out
     assert "&lt;Safe&gt;" in tg_out  # HTML escaped for Telegram parse_mode=HTML
     assert notifier.send_email_alert("Test", html_out, "text", dry_run=True) is True
     assert notifier.send_telegram_alert(tg_out, dry_run=True) is True
+
+
+def test_ai_advisor_fx_clamps_to_target_qqqm_pool(monkeypatch: pytest.MonkeyPatch) -> None:
+    alerts = [
+        {
+            "asset": {
+                "id": "usdinr",
+                "name": "USD/INR Exchange Rate",
+                "category": "fx",
+                "currency": "INR",
+                "remaining_pool_inr": 0,
+                "base_pool_inr": 0,
+                "alert_only": True,
+                "notes": "IndMoney FX",
+            },
+            "metrics": _dummy_metrics("usdinr", 90.0, 96.0, -6.25),
+            "triggered_labels": ["FX Target ₹90.00"],
+            "triggered_targets": [],
+        }
+    ]
+    fx_ctx = {
+        "interbank_rate": 90.0,
+        "markup_pct": 1.0,
+        "remittance_rate": 90.9,
+        "platform": "IndMoney",
+        "target_asset_id": "qqqm",
+        "target_pool_remaining_inr": 200000,
+    }
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
+    fake_gemini = {
+        "recommendations": [
+            {
+                "asset_id": "usdinr",
+                "suggested_amount_inr": 350000,
+                "action_label": "Convert ₹3.5L",
+                "deployment_style": "FX Convert",
+                "rationale": "Strong INR pullback.",
+            }
+        ]
+    }
+    with patch("ai_advisor._call_gemini", return_value=fake_gemini):
+        recs, _ = ai_advisor.generate_recommendations(alerts, {}, {}, fx_context=fx_ctx)
+    assert recs["usdinr"].suggested_amount_inr == 200000  # clamped to QQQM remaining pool
+    assert recs["usdinr"].estimated_usd == pytest.approx(200000 / 90.9, abs=0.05)
 
 
 def test_send_telegram_alert_posts_to_bot_api(monkeypatch: pytest.MonkeyPatch) -> None:

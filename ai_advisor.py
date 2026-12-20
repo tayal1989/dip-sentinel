@@ -24,6 +24,7 @@ class Recommendation:
     deployment_style: str  # e.g., "Immediate", "Staggered Tranches", "FX Convert", "Hold / SIP Only"
     rationale: str
     provider_used: str
+    estimated_usd: float | None = None
 
 
 def _parse_json_object(raw_text: str) -> dict[str, Any]:
@@ -84,14 +85,16 @@ def _build_prompt(
         "against a personal Indian investor's ₹12L 2027 deployment plan.\n\n"
         "Strict rules:\n"
         "1. Respect every asset constraint in `notes` and `alert_only`.\n"
-        "   - If `alert_only` is true (e.g., Quant Small Cap lumpsum blocked, or FX pair alert), "
-        "set `suggested_amount_inr` to 0 and explain clearly (keep existing SIP, or convert FX for QQQM on IndMoney).\n"
+        "   - For non-FX assets where `alert_only` is true (e.g., Quant Small Cap lumpsum blocked, or Nifty barometer), "
+        "set `suggested_amount_inr` to 0 and explain clearly.\n"
         "2. Never exceed `remaining_pool_inr` for any asset.\n"
         "3. For QQQM explicit price targets ($262 / $245), honor the tranche amount (₹70,000 each, capped at remaining pool).\n"
         "4. Evaluate each dip against its 5-year dip episode frequency, 6M/1Y average & median forward returns, "
         "win rate, distance from 200-DMA, and 14-day RSI.\n"
-        "5. For FX (`usdinr`), reference both interbank USDINR=X and estimated bank remittance rate (+1% buffer) "
-        "and mention converting INR to USD via IndMoney if appropriate.\n"
+        "5. For FX (`usdinr`), DO NOT return 0 when INR strengthens: recommend a specific `suggested_amount_inr` "
+        "to convert from INR into USD on IndMoney out of `fx_context.target_pool_remaining_inr` (never exceeding it), "
+        "reference both interbank USDINR=X and estimated bank remittance rate (+1% buffer), and state the approximate "
+        "USD amount received.\n"
         "6. Keep `rationale` to 2–3 concise, factual sentences citing historical stats and whether to deploy immediately "
         "or stagger into tranches.\n"
         "7. Informational analysis only — do not claim to be a licensed financial advisor.\n\n"
@@ -129,15 +132,34 @@ def _format_inr(amount: int) -> str:
     return f"{sign}₹{','.join(groups)},{last_three}"
 
 
+def _compute_estimated_usd(
+    amount_inr: int,
+    category: str,
+    fx_context: dict[str, Any] | None,
+) -> float | None:
+    """Estimate USD received after applying the remittance markup rate."""
+    if amount_inr <= 0 or category not in {"fx", "us_etf"} or not fx_context:
+        return None
+    remit_rate = fx_context.get("remittance_rate")
+    if not remit_rate or float(remit_rate) <= 0:
+        return None
+    return round(amount_inr / float(remit_rate), 2)
+
+
 def _enforce_constraints(
     raw_rec: dict[str, Any],
     alert: dict[str, Any],
     provider_label: str,
+    fx_context: dict[str, Any] | None = None,
 ) -> Recommendation:
     """Clamp AI sizing output to configured pool & alert-only rules."""
     asset = alert["asset"]
     asset_id = asset["id"]
+    category = str(asset.get("category", ""))
+    is_fx = category == "fx"
     remaining = max(0, int(asset.get("remaining_pool_inr", 0)))
+    if is_fx and fx_context:
+        remaining = max(0, int(fx_context.get("target_pool_remaining_inr", remaining)))
     alert_only = bool(asset.get("alert_only", False))
 
     try:
@@ -145,7 +167,7 @@ def _enforce_constraints(
     except (TypeError, ValueError):
         suggested = 0
 
-    if alert_only:
+    if alert_only and not is_fx:
         suggested = 0
     else:
         suggested = max(0, min(suggested, remaining))
@@ -155,19 +177,26 @@ def _enforce_constraints(
         suggested = int(round(suggested / 1000.0) * 1000)
         suggested = min(suggested, remaining)
 
-    default_action = (
-        "Alert Only (No Top-Up)"
-        if alert_only
-        else (f"Deploy {_format_inr(suggested)}" if suggested > 0 else "Hold / Wait")
-    )
+    est_usd = _compute_estimated_usd(suggested, category, fx_context)
+
+    if is_fx and suggested > 0:
+        usd_suffix = f" → ~${est_usd:,.0f}" if est_usd is not None else ""
+        default_action = f"Convert {_format_inr(suggested)}{usd_suffix}"
+    elif alert_only and not is_fx:
+        default_action = "Alert Only (No Top-Up)"
+    elif suggested > 0:
+        default_action = f"Deploy {_format_inr(suggested)}"
+    else:
+        default_action = "Hold / Wait"
+
     action_label = str(raw_rec.get("action_label") or default_action).strip()
     deployment_style = str(
         raw_rec.get("deployment_style")
-        or ("FX Convert" if asset.get("category") == "fx" else ("Hold / SIP Only" if alert_only else "Staggered Tranches"))
+        or ("FX Convert" if is_fx else ("Hold / SIP Only" if alert_only else "Staggered Tranches"))
     ).strip()
     rationale = str(raw_rec.get("rationale") or "").strip()
     if not rationale:
-        return _build_single_rule_fallback(alert, provider_label)
+        return _build_single_rule_fallback(alert, provider_label, fx_context=fx_context)
 
     return Recommendation(
         asset_id=asset_id,
@@ -176,6 +205,7 @@ def _enforce_constraints(
         deployment_style=deployment_style,
         rationale=rationale,
         provider_used=provider_label,
+        estimated_usd=est_usd,
     )
 
 
@@ -204,22 +234,53 @@ def _build_single_rule_fallback(
     if category == "fx":
         remit_rate = fx_context.get("remittance_rate") if fx_context else None
         platform = (fx_context or {}).get("platform", "IndMoney")
+        fx_pool = max(0, int((fx_context or {}).get("target_pool_remaining_inr", 0)))
+        price = metrics.current_price
+        dd = abs(metrics.drawdown_pct)
+
+        if fx_pool > 0:
+            if price <= 90.0 or dd >= 3.0:
+                fx_fraction = 0.50
+            elif price <= 91.0 or dd >= 2.0:
+                fx_fraction = 0.35
+            elif price <= 91.5 or dd >= 1.0:
+                fx_fraction = 0.25
+            else:
+                fx_fraction = 0.0
+            raw_conv = int(fx_pool * fx_fraction)
+            conv_inr = min(fx_pool, int(round(raw_conv / 1000.0) * 1000)) if raw_conv >= 1000 else raw_conv
+        else:
+            fx_fraction = 0.0
+            conv_inr = 0
+
+        est_usd = _compute_estimated_usd(conv_inr, category, fx_context)
         rate_note = (
-            f"Interbank USD/INR is ₹{metrics.current_price:.2f} (est. remittance ~₹{remit_rate:.2f} with +1% buffer). "
+            f"Interbank USD/INR is ₹{price:.2f} (est. remittance ~₹{remit_rate:.2f} with +1% buffer). "
             if remit_rate is not None
-            else f"Interbank USD/INR is ₹{metrics.current_price:.2f}. "
+            else f"Interbank USD/INR is ₹{price:.2f}. "
         )
+        if conv_inr > 0:
+            usd_note = f" (~${est_usd:,.0f} USD)" if est_usd is not None else ""
+            action_label = f"Convert {_format_inr(conv_inr)} → ~${est_usd:,.0f}" if est_usd is not None else f"Convert {_format_inr(conv_inr)}"
+            conv_sentence = (
+                f"Convert {_format_inr(conv_inr)}{usd_note} — ~{int(fx_fraction * 100)}% of your remaining "
+                f"{_format_inr(fx_pool)} QQQM pool — into USD on {platform} to pre-fund upcoming tranches."
+            )
+        else:
+            action_label = "Wait to Convert FX"
+            conv_sentence = f"Hold off on converting INR→USD on {platform} until a stronger pullback."
+
         return Recommendation(
             asset_id=asset_id,
-            suggested_amount_inr=0,
-            action_label="Consider USD Conversion",
+            suggested_amount_inr=conv_inr,
+            action_label=action_label,
             deployment_style="FX Convert",
             rationale=(
                 f"{rate_note}Seen in {episodes_text} ({dma_text}). "
-                f"Consider staging INR→USD conversion on {platform} to pre-fund upcoming QQQM tranches. "
-                "(Generated by rule-based fallback.)"
+                f"{conv_sentence} (Generated by rule-based fallback.)"
             ),
             provider_used=provider_label,
+            estimated_usd=est_usd,
         )
 
     if alert_only:
@@ -245,6 +306,7 @@ def _build_single_rule_fallback(
     ]
     if target_amounts:
         suggested = min(sum(target_amounts), remaining)
+        est_usd = _compute_estimated_usd(suggested, category, fx_context)
         style = "Immediate" if (metrics.dist_from_200dma_pct is not None and metrics.dist_from_200dma_pct <= 0) else "Staggered Tranches"
         return Recommendation(
             asset_id=asset_id,
@@ -257,6 +319,7 @@ def _build_single_rule_fallback(
                 f"execute the planned tranche via IndMoney. (Generated by rule-based fallback.)"
             ),
             provider_used=provider_label,
+            estimated_usd=est_usd,
         )
 
     # Tier-based % sizing of remaining pool.
@@ -291,6 +354,7 @@ def _build_single_rule_fallback(
             "(Generated by rule-based fallback.)"
         ),
         provider_used=provider_label,
+        estimated_usd=_compute_estimated_usd(suggested, category, fx_context),
     )
 
 
@@ -379,7 +443,7 @@ def _map_ai_response(
         asset_id = alert["asset"]["id"]
         raw_rec = by_id.get(asset_id)
         if raw_rec:
-            results[asset_id] = _enforce_constraints(raw_rec, alert, provider_label)
+            results[asset_id] = _enforce_constraints(raw_rec, alert, provider_label, fx_context=fx_context)
         else:
             logger.warning("AI response omitted asset '%s'; using rule-based fallback for it.", asset_id)
             results[asset_id] = _build_single_rule_fallback(

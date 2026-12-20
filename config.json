@@ -19,6 +19,7 @@
   },
   "fx": {
     "pair_asset_id": "usdinr",
+    "target_asset_id": "qqqm",
     "bank_markup_pct": 1.0,
     "platform": "IndMoney",
     "note": "Estimated bank/remittance USD/INR rate adds a +1.0% markup buffer over the interbank USDINR=X rate."
@@ -119,7 +120,7 @@
       "base_pool_inr": 0,
       "remaining_pool_inr": 0,
       "alert_only": true,
-      "notes": "Tracks INR strengthening. Suggest converting INR to USD on IndMoney for QQQM tranches (bank remittance rate includes +1% markup buffer)."
+      "notes": "Tracks INR strengthening to pre-fund the remaining QQQM pool via IndMoney (+1% remittance markup buffer). Recommend an exact INR amount to convert into USD (and estimated USD received) from the remaining QQQM pool."
     },
     {
       "id": "parag_parikh_flexi_cap",

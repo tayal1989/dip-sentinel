@@ -190,20 +190,26 @@ def evaluate_asset_triggers(
 def build_fx_context(
     fx_metrics: HistoricalMetrics | None,
     fx_cfg: dict[str, Any],
+    target_asset: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
-    """Compute interbank and bank-markup remittance FX rates."""
+    """Compute interbank and bank-markup remittance FX rates plus target USD pool."""
     if fx_metrics is None:
         return None
     markup_pct = float(fx_cfg.get("bank_markup_pct", 1.0))
     interbank = fx_metrics.current_price
     remittance = round(interbank * (1.0 + markup_pct / 100.0), 4)
-    return {
+    context: dict[str, Any] = {
         "interbank_rate": round(interbank, 4),
         "markup_pct": markup_pct,
         "remittance_rate": remittance,
         "platform": str(fx_cfg.get("platform", "IndMoney")),
         "as_of_date": fx_metrics.as_of_date,
     }
+    if target_asset is not None:
+        context["target_asset_id"] = str(target_asset["id"])
+        context["target_asset_name"] = str(target_asset.get("name", target_asset["id"]))
+        context["target_pool_remaining_inr"] = max(0, int(target_asset.get("remaining_pool_inr", 0)))
+    return context
 
 
 def run_monitor(
@@ -271,7 +277,9 @@ def run_monitor(
         return 1
 
     fx_pair_id = str(fx_cfg.get("pair_asset_id", "usdinr"))
-    fx_context = build_fx_context(metrics_by_id.get(fx_pair_id), fx_cfg)
+    fx_target_id = str(fx_cfg.get("target_asset_id", "qqqm"))
+    fx_target_asset = next((a for a in assets if str(a.get("id")) == fx_target_id), None)
+    fx_context = build_fx_context(metrics_by_id.get(fx_pair_id), fx_cfg, target_asset=fx_target_asset)
     if fx_context:
         logger.info(
             "FX Context: Interbank USD/INR = ₹%.2f | Est. %s remittance (+%.1f%%) = ₹%.2f",

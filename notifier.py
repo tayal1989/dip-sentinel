@@ -94,7 +94,9 @@ def build_html_email(
     """Render a clean, responsive inline-CSS HTML email alert."""
     summary_rows: list[str] = []
     detail_cards: list[str] = []
-    total_suggested_inr = 0
+    total_equity_inr = 0
+    total_fx_convert_inr = 0
+    total_fx_convert_usd = 0.0
 
     for alert in triggered_alerts:
         asset = alert["asset"]
@@ -119,9 +121,31 @@ def build_html_email(
         dd_color = "#b91c1c" if metrics.drawdown_pct <= -10 else "#c2410c"
 
         if rec:
-            if rec.suggested_amount_inr > 0:
-                total_suggested_inr += rec.suggested_amount_inr
-                suggested_display = f"<strong style='color:#0f766e;'>{html.escape(format_inr(rec.suggested_amount_inr))}</strong>"
+            if category == "fx" and rec.suggested_amount_inr > 0:
+                total_fx_convert_inr += rec.suggested_amount_inr
+                if rec.estimated_usd:
+                    total_fx_convert_usd += rec.estimated_usd
+                usd_sub = (
+                    f"<br><span style='font-size:11px;color:#1d4ed8;'>(~${rec.estimated_usd:,.0f} USD on "
+                    f"{html.escape((fx_context or {}).get('platform', 'IndMoney'))})</span>"
+                    if rec.estimated_usd
+                    else ""
+                )
+                suggested_display = (
+                    f"<strong style='color:#1d4ed8;'>Convert {html.escape(format_inr(rec.suggested_amount_inr))}</strong>"
+                    f"{usd_sub}"
+                )
+            elif rec.suggested_amount_inr > 0:
+                total_equity_inr += rec.suggested_amount_inr
+                usd_sub = (
+                    f"<br><span style='font-size:11px;color:#64748b;'>(~${rec.estimated_usd:,.0f} USD)</span>"
+                    if rec.estimated_usd
+                    else ""
+                )
+                suggested_display = (
+                    f"<strong style='color:#0f766e;'>{html.escape(format_inr(rec.suggested_amount_inr))}</strong>"
+                    f"{usd_sub}"
+                )
             else:
                 suggested_display = f"<span style='color:#475569;'>{html.escape(rec.action_label)}</span>"
         else:
@@ -176,21 +200,29 @@ def build_html_email(
             else "N/A"
         )
         rsi_val = f"{metrics.rsi_14:.1f}" if metrics.rsi_14 is not None else "N/A"
-        pool_str = (
-            format_inr(int(asset.get("remaining_pool_inr", 0)))
-            if asset.get("base_pool_inr", 0) > 0
-            else "FX / Watch Only"
-        )
+        if category == "fx" and fx_context and fx_context.get("target_pool_remaining_inr", 0) > 0:
+            pool_str = f"{format_inr(int(fx_context['target_pool_remaining_inr']))} (QQQM pool for FX)"
+        elif asset.get("base_pool_inr", 0) > 0:
+            pool_str = format_inr(int(asset.get("remaining_pool_inr", 0)))
+        else:
+            pool_str = "Watch Only"
 
         fx_line_html = ""
         if category == "fx" and fx_context and fx_context.get("remittance_rate"):
+            conv_detail = ""
+            if rec and rec.suggested_amount_inr > 0:
+                usd_part = f" (~${rec.estimated_usd:,.2f} USD)" if rec.estimated_usd else ""
+                conv_detail = (
+                    f" &nbsp;|&nbsp; <strong>Suggested Conversion: "
+                    f"{html.escape(format_inr(rec.suggested_amount_inr))}{html.escape(usd_part)}</strong>"
+                )
             fx_line_html = (
                 f"<div style='margin-top:8px;padding:8px 10px;background:#eff6ff;border-left:3px solid #2563eb;"
                 f"font-size:12px;color:#1e3a8a;'>"
                 f"<strong>Remittance Rate Context ({html.escape(fx_context.get('platform', 'IndMoney'))}):</strong> "
                 f"Interbank <code>USDINR=X</code> ₹{fx_context['interbank_rate']:.2f} | "
                 f"Est. Bank Rate (+{fx_context.get('markup_pct', 1.0):.1f}% markup): "
-                f"<strong>₹{fx_context['remittance_rate']:.2f}</strong>."
+                f"<strong>₹{fx_context['remittance_rate']:.2f}</strong>{conv_detail}"
                 f"</div>"
             )
         elif category == "us_etf" and fx_context and fx_context.get("remittance_rate"):
@@ -206,7 +238,11 @@ def build_html_email(
         rec_html = ""
         if rec:
             badge_bg = "#0f766e" if "Gemini" in rec.provider_used else ("#4f46e5" if "Ollama" in rec.provider_used else "#64748b")
-            rec_amount = format_inr(rec.suggested_amount_inr) if rec.suggested_amount_inr > 0 else "₹0 (Alert / Hold)"
+            if rec.suggested_amount_inr > 0:
+                usd_tag = f" (~${rec.estimated_usd:,.0f})" if rec.estimated_usd else ""
+                rec_amount = f"{format_inr(rec.suggested_amount_inr)}{usd_tag}"
+            else:
+                rec_amount = "₹0 (Alert / Hold)"
             rec_html = f"""
             <div style="margin-top:12px;padding:12px 14px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;">
               <div style="margin-bottom:6px;">
@@ -255,11 +291,16 @@ def build_html_email(
             """
         )
 
-    total_banner = (
-        f"<span style='font-weight:700;color:#ffffff;'>Total Suggested Today: {html.escape(format_inr(total_suggested_inr))}</span>"
-        if total_suggested_inr > 0
-        else "<span style='color:#e2e8f0;'>Alert-only / monitoring update</span>"
-    )
+    banner_parts: list[str] = []
+    if total_equity_inr > 0:
+        banner_parts.append(f"Deploy Today: {html.escape(format_inr(total_equity_inr))}")
+    if total_fx_convert_inr > 0:
+        fx_usd = f" (~${total_fx_convert_usd:,.0f} USD)" if total_fx_convert_usd > 0 else ""
+        banner_parts.append(f"FX Convert (QQQM pool): {html.escape(format_inr(total_fx_convert_inr))}{html.escape(fx_usd)}")
+    if banner_parts:
+        total_banner = f"<span style='font-weight:700;color:#ffffff;'>{' &nbsp;|&nbsp; '.join(banner_parts)}</span>"
+    else:
+        total_banner = "<span style='color:#e2e8f0;'>Alert-only / monitoring update</span>"
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -351,7 +392,12 @@ def build_plain_text_email(
             f"200-DMA dist: {_fmt_pct(metrics.dist_from_200dma_pct)} | RSI-14: {metrics.rsi_14}"
         )
         if rec:
-            amt = format_inr(rec.suggested_amount_inr) if rec.suggested_amount_inr > 0 else "₹0 (Alert/SIP only)"
+            if rec.suggested_amount_inr > 0:
+                usd_part = f" (~${rec.estimated_usd:,.0f} USD)" if rec.estimated_usd else ""
+                verb = "Convert" if category == "fx" else "Deploy"
+                amt = f"{verb} {format_inr(rec.suggested_amount_inr)}{usd_part}"
+            else:
+                amt = "₹0 (Alert/SIP only)"
             lines.append(f"  Suggestion: {rec.action_label} [{amt}] ({rec.deployment_style})")
             lines.append(f"  Rationale: {rec.rationale}")
     lines.append("\nNote: Informational analysis based on historical data, not licensed financial advice.")
@@ -381,7 +427,11 @@ def build_telegram_message(
             line += f" | Remit ~₹{fx_context['remittance_rate']:.2f}"
         if rec:
             if rec.suggested_amount_inr > 0:
-                line += f" → <b>Deploy {html.escape(format_inr(rec.suggested_amount_inr))}</b>"
+                usd_part = f" (~${rec.estimated_usd:,.0f})" if rec.estimated_usd else ""
+                if category == "fx":
+                    line += f" → <b>Convert {html.escape(format_inr(rec.suggested_amount_inr))}{html.escape(usd_part)}</b>"
+                else:
+                    line += f" → <b>Deploy {html.escape(format_inr(rec.suggested_amount_inr))}{html.escape(usd_part)}</b>"
             else:
                 line += f" → {html.escape(rec.action_label)}"
         lines.append(line)
