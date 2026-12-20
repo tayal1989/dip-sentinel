@@ -1,0 +1,167 @@
+{
+  "plan_summary": {
+    "name": "2027 ₹12L Deployment Plan",
+    "total_target_budget_inr": 1200000,
+    "configured_pools_note": "Configured pools below sum to ₹11,40,000 (₹2.4L Parag Parikh + ₹4.9L HDFC Mid-Cap + ₹2.1L Quant Small Cap + ₹2.0L QQQM). The original ₹3L Nifty 50 Dip Reserve was reallocated: 30% (₹90K) PPFCF, 30% (₹90K) HDFC Mid-Cap, 20% (₹60K) Quant Small Cap, and 20% (₹60K) QQQM. Nifty 50 remains tracked as an alert-only market barometer. Duplicate item #7 (Quant Small Cap 120828) from the original brief was merged into a single entry to prevent double alerts.",
+    "remittance_platform": "IndMoney",
+    "currency_symbol": "₹"
+  },
+  "analysis": {
+    "history_years": 5,
+    "week_52_calendar_days": 365,
+    "dma_window": 200,
+    "rsi_window": 14,
+    "forward_6m_trading_days": 126,
+    "forward_1y_trading_days": 252,
+    "recovery_buffer_pct": 1.0,
+    "fx_recovery_buffer_pct": 0.3,
+    "target_recovery_buffer_pct": 1.0
+  },
+  "fx": {
+    "pair_asset_id": "usdinr",
+    "bank_markup_pct": 1.0,
+    "platform": "IndMoney",
+    "note": "Estimated bank/remittance USD/INR rate adds a +1.0% markup buffer over the interbank USDINR=X rate."
+  },
+  "ai": {
+    "primary_provider": "gemini",
+    "gemini_model": "gemini-3.5-flash-lite",
+    "ollama_enabled": true,
+    "ollama_url": "http://localhost:11434",
+    "ollama_model": "llama3",
+    "timeout_seconds": 30
+  },
+  "notifications": {
+    "email_enabled": true,
+    "telegram_enabled": false,
+    "subject_prefix": "[Dip Sentinel]"
+  },
+  "assets": [
+    {
+      "id": "nifty_50",
+      "name": "Nifty 50 Index",
+      "source": "yfinance",
+      "ticker": "^NSEI",
+      "currency": "INR",
+      "category": "equity_index",
+      "drawdown_tiers_pct": [-5, -10, -15],
+      "price_targets": [],
+      "base_pool_inr": 0,
+      "remaining_pool_inr": 0,
+      "alert_only": true,
+      "notes": "Alert-only Indian market barometer (original ₹3L Dip Reserve reallocated: 30% PPFCF, 30% HDFC Mid-Cap, 20% Quant Small Cap, 20% QQQM)."
+    },
+    {
+      "id": "qqqm",
+      "name": "QQQM (Invesco Nasdaq 100 ETF)",
+      "source": "yfinance",
+      "ticker": "QQQM",
+      "currency": "USD",
+      "category": "us_etf",
+      "drawdown_tiers_pct": [-5, -10, -15],
+      "price_targets": [
+        {
+          "id": "qqqm_262",
+          "price": 262.0,
+          "label": "Tranche 2 Target ($262)",
+          "suggested_amount_inr": 70000,
+          "deadline": null,
+          "note": "Deploy Tranche 2 (₹70,000) via IndMoney."
+        },
+        {
+          "id": "qqqm_245",
+          "price": 245.0,
+          "label": "Tranche 3 Target ($245)",
+          "suggested_amount_inr": 70000,
+          "deadline": "2027-06-30",
+          "note": "Deploy Tranche 3 (₹70,000); any remaining QQQM allocation deploys by 30 June."
+        }
+      ],
+      "base_pool_inr": 200000,
+      "remaining_pool_inr": 200000,
+      "alert_only": false,
+      "notes": "Invest via IndMoney. ₹2L total pool (₹1.4L base + ₹60K from Nifty dip reserve). Tranche 2: ₹70,000 at $262. Tranche 3: ₹70,000 at $245 (remaining deploys by 30 June)."
+    },
+    {
+      "id": "usdinr",
+      "name": "USD/INR Exchange Rate (INR Strengthening)",
+      "source": "yfinance",
+      "ticker": "USDINR=X",
+      "currency": "INR",
+      "category": "fx",
+      "drawdown_tiers_pct": [-1, -2, -3],
+      "price_targets": [
+        {
+          "id": "usdinr_91_50",
+          "price": 91.5,
+          "label": "FX Target ₹91.50",
+          "suggested_amount_inr": 0,
+          "deadline": null,
+          "note": "Favorable USD/INR pullback — consider converting INR to USD on IndMoney for QQQM tranches."
+        },
+        {
+          "id": "usdinr_91_00",
+          "price": 91.0,
+          "label": "FX Target ₹91.00",
+          "suggested_amount_inr": 0,
+          "deadline": null,
+          "note": "Stronger INR pullback — consider pre-funding USD on IndMoney for upcoming QQQM tranches."
+        },
+        {
+          "id": "usdinr_90_00",
+          "price": 90.0,
+          "label": "FX Target ₹90.00",
+          "suggested_amount_inr": 0,
+          "deadline": null,
+          "note": "Deep USD/INR pullback — strong window to convert INR to USD on IndMoney for QQQM deployment."
+        }
+      ],
+      "base_pool_inr": 0,
+      "remaining_pool_inr": 0,
+      "alert_only": true,
+      "notes": "Tracks INR strengthening. Suggest converting INR to USD on IndMoney for QQQM tranches (bank remittance rate includes +1% markup buffer)."
+    },
+    {
+      "id": "parag_parikh_flexi_cap",
+      "name": "Parag Parikh Flexi Cap Fund - Direct Growth",
+      "source": "mfapi",
+      "scheme_code": "122639",
+      "currency": "INR",
+      "category": "mutual_fund",
+      "drawdown_tiers_pct": [-5, -10, -15],
+      "price_targets": [],
+      "base_pool_inr": 240000,
+      "remaining_pool_inr": 240000,
+      "alert_only": false,
+      "notes": "Core holding (₹2.4L total pool: ₹1.5L base + ₹90K from Nifty dip reserve)."
+    },
+    {
+      "id": "hdfc_mid_cap",
+      "name": "HDFC Mid-Cap Opportunities Fund - Direct Growth",
+      "source": "mfapi",
+      "scheme_code": "118989",
+      "currency": "INR",
+      "category": "mutual_fund",
+      "drawdown_tiers_pct": [-5, -10, -15],
+      "price_targets": [],
+      "base_pool_inr": 490000,
+      "remaining_pool_inr": 490000,
+      "alert_only": false,
+      "notes": "₹4.9L total pool (₹4L base + ₹90K from Nifty dip reserve) — deploy manually on dips; if no dip by 30 June, deploy ₹2L."
+    },
+    {
+      "id": "quant_small_cap",
+      "name": "Quant Small Cap Fund - Direct Growth",
+      "source": "mfapi",
+      "scheme_code": "120828",
+      "currency": "INR",
+      "category": "mutual_fund",
+      "drawdown_tiers_pct": [-5, -10, -15],
+      "price_targets": [],
+      "base_pool_inr": 210000,
+      "remaining_pool_inr": 210000,
+      "alert_only": true,
+      "notes": "₹2.1L total pool (₹1.5L annual SIP plan + ₹60K from Nifty dip reserve). Alert only — lumpsum blocked; continue existing ~₹10K monthly SIP, no top-ups."
+    }
+  ]
+}
