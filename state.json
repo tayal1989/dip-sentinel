@@ -1,4 +1,49 @@
 {
-  "last_run": null,
-  "assets": {}
+  "last_run": "2026-12-20 19:08 IST",
+  "assets": {
+    "nifty_50": {
+      "last_drawdown_tier": null,
+      "triggered_targets": [],
+      "last_price": 25728.5508,
+      "last_drawdown_pct": -2.28,
+      "last_checked_date": "2026-12-18"
+    },
+    "qqqm": {
+      "last_drawdown_tier": -10.0,
+      "triggered_targets": [],
+      "last_price": 279.05,
+      "last_drawdown_pct": -10.78,
+      "last_checked_date": "2026-12-18",
+      "last_alert_date": "2026-12-20"
+    },
+    "usdinr": {
+      "last_drawdown_tier": -3.0,
+      "triggered_targets": [],
+      "last_price": 92.31,
+      "last_drawdown_pct": -4.71,
+      "last_checked_date": "2026-12-20",
+      "last_alert_date": "2026-12-20"
+    },
+    "parag_parikh_flexi_cap": {
+      "last_drawdown_tier": null,
+      "triggered_targets": [],
+      "last_price": 96.5337,
+      "last_drawdown_pct": -1.28,
+      "last_checked_date": "2026-12-18"
+    },
+    "hdfc_mid_cap": {
+      "last_drawdown_tier": null,
+      "triggered_targets": [],
+      "last_price": 235.822,
+      "last_drawdown_pct": -0.76,
+      "last_checked_date": "2026-12-18"
+    },
+    "quant_small_cap": {
+      "last_drawdown_tier": null,
+      "triggered_targets": [],
+      "last_price": 313.073,
+      "last_drawdown_pct": -3.52,
+      "last_checked_date": "2026-12-18"
+    }
+  }
 }
