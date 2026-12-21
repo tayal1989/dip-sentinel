@@ -1,12 +1,12 @@
 {
-  "last_run": "2026-12-20 19:08 IST",
+  "last_run": "2026-12-21 15:53 IST",
   "assets": {
     "nifty_50": {
       "last_drawdown_tier": null,
       "triggered_targets": [],
-      "last_price": 25728.5508,
-      "last_drawdown_pct": -2.28,
-      "last_checked_date": "2026-12-18"
+      "last_price": 25562.5508,
+      "last_drawdown_pct": -2.91,
+      "last_checked_date": "2026-12-21"
     },
     "qqqm": {
       "last_drawdown_tier": -10.0,
@@ -19,9 +19,9 @@
     "usdinr": {
       "last_drawdown_tier": -3.0,
       "triggered_targets": [],
-      "last_price": 92.31,
-      "last_drawdown_pct": -4.71,
-      "last_checked_date": "2026-12-20",
+      "last_price": 92.36,
+      "last_drawdown_pct": -4.66,
+      "last_checked_date": "2026-12-21",
       "last_alert_date": "2026-12-20"
     },
     "parag_parikh_flexi_cap": {
