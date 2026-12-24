@@ -1,49 +1,49 @@
 {
-  "last_run": "2026-12-23 15:17 IST",
+  "last_run": "2026-12-24 15:35 IST",
   "assets": {
     "nifty_50": {
       "last_drawdown_tier": null,
       "triggered_targets": [],
-      "last_price": 25441.8008,
-      "last_drawdown_pct": -3.37,
-      "last_checked_date": "2026-12-23"
+      "last_price": 25263.6504,
+      "last_drawdown_pct": -4.04,
+      "last_checked_date": "2026-12-24"
     },
     "qqqm": {
       "last_drawdown_tier": -10.0,
       "triggered_targets": [],
-      "last_price": 279.21,
-      "last_drawdown_pct": -10.73,
-      "last_checked_date": "2026-12-21",
+      "last_price": 278.89,
+      "last_drawdown_pct": -10.83,
+      "last_checked_date": "2026-12-23",
       "last_alert_date": "2026-12-20"
     },
     "usdinr": {
       "last_drawdown_tier": -3.0,
       "triggered_targets": [],
-      "last_price": 92.815,
-      "last_drawdown_pct": -4.19,
-      "last_checked_date": "2026-12-23",
+      "last_price": 92.92,
+      "last_drawdown_pct": -4.08,
+      "last_checked_date": "2026-12-24",
       "last_alert_date": "2026-12-20"
     },
     "parag_parikh_flexi_cap": {
       "last_drawdown_tier": null,
       "triggered_targets": [],
-      "last_price": 96.2368,
-      "last_drawdown_pct": -1.58,
-      "last_checked_date": "2026-12-22"
+      "last_price": 96.3245,
+      "last_drawdown_pct": -1.49,
+      "last_checked_date": "2026-12-23"
     },
     "hdfc_mid_cap": {
       "last_drawdown_tier": null,
       "triggered_targets": [],
-      "last_price": 231.66,
-      "last_drawdown_pct": -2.51,
-      "last_checked_date": "2026-12-22"
+      "last_price": 233.24,
+      "last_drawdown_pct": -1.85,
+      "last_checked_date": "2026-12-23"
     },
     "quant_small_cap": {
       "last_drawdown_tier": -5.0,
       "triggered_targets": [],
-      "last_price": 304.1845,
-      "last_drawdown_pct": -6.26,
-      "last_checked_date": "2026-12-22",
+      "last_price": 308.1896,
+      "last_drawdown_pct": -5.03,
+      "last_checked_date": "2026-12-23",
       "last_alert_date": "2026-12-23"
     }
   }
